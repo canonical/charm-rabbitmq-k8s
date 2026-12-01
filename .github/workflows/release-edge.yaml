@@ -39,16 +39,38 @@ jobs:
     needs:
       - lint
       - unit-test
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v3
         with:
           fetch-depth: 1
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v7
+      - name: Install snaps
+        run: |
+          sudo snap install --classic charmcraft
+          sudo snap install --classic concierge
+      - name: Prepare build environment
+        run: sudo concierge prepare -p crafts
+      - name: Build charms
+        id: build
+        shell: bash
+        run: |
+          output_dir="$(mktemp -d "$RUNNER_TEMP/charm-pack.XXXXXX")"
+          charmcraft -v pack --output "$output_dir"
+
+          shopt -s nullglob
+          charms=("$output_dir"/*.charm)
+          if (( ${#charms[@]} == 0 )); then
+            echo "::error::Charmcraft produced no charm files"
+            exit 1
+          fi
+          (IFS=,; printf 'paths=%s\n' "${charms[*]}") >> "$GITHUB_OUTPUT"
       - name: Upload charm to Charmhub
         uses: canonical/charming-actions/upload-charm@2.7.0
         with:
           credentials: "${{ secrets.CHARMHUB_TOKEN }}"
           github-token: "${{ secrets.GITHUB_TOKEN }}"
           channel: 4.0/edge
-          destructive-mode: "true"
+          built-charm-path: ${{ steps.build.outputs.paths }}
