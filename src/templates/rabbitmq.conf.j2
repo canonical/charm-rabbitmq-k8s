@@ -22,6 +22,9 @@ raft.wal_max_size_bytes = {{ wal_max_size_bytes }}
 
 queue_master_locator = min-masters
 
+# Keep the RabbitMQ 3.12 payload limit for OpenStack RPC messages.
+max_message_size = 134217728
+
 # Log to console for pod logging
 log.console = true
 log.file = false
